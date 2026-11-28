@@ -1,0 +1,23 @@
+id_producto,nombre,categoria,costo_unitario,precio_lista
+  prod-001 ,Remera Oversize Estampada DTF,INDUMENTARIA ESTAMPADA   ,6800.0,16500.0
+PROD-002,Buzo Hoodie Canguro Personalizado, Indumentaria Estampada  ,15200.0,36900.0
+  prod-003 ,  remera básica algodón peinado 24/1 ,Básicos Premium,5200.0,12900.0
+PROD-004,Chomba Piqué Bordada Corporativa, Corporativo & Merch  ,11500.0,24500.0
+PROD-005,  campera rompevientos sublimada ,Indumentaria Estampada,19800.0,44900.0
+PROD-006,Gorra Trucker Bordada 3D,Accesorios Personalizados,4100.0,10500.0
+  prod-007 ,Gorra Dad Hat Gabardina Bordada,  accesorios personalizados ,4600.0,11800.0
+PROD-008, Tote Bag Lienzo Estampada  ,ACCESORIOS PERSONALIZADOS   ,2400.0,6900.0
+  prod-009 ,Taza Cerámica Importada Sublimada,Sublimación & Regalería,2100.0,5800.0
+PROD-010,Botella Térmica Acero Grabado Láser,Sublimación & Regalería,8900.0,21900.0
+PROD-011, Vaso Térmico Coffee 500ml Personalizado  ,Sublimación & Regalería,6400.0,15400.0
+PROD-012,Delantal Gastronómico Jean y Cuero,Corporativo & Merch,12800.0,26500.0
+PROD-013,Remera Dry-Fit Deportiva Full Print,Indumentaria Estampada,6100.0,14900.0
+PROD-014,Pack Corporativo Welcome Kit (Taza + Cuaderno + Remera),CORPORATIVO & MERCH   ,14500.0,34000.0
+PROD-015,Mousepad XL Gamer Sublimado,SUBLIMACIÓN & REGALERÍA   ,4800.0,11900.0
+  prod-016 ,Buzo Crewneck Rústico Minimal,Básicos Premium,13400.0,28900.0
+PROD-017,Camisa Oxford Bordada Empresas,Corporativo & Merch,16900.0,32500.0
+PROD-018,  pack x10 stickers uv dtf troquelados ,Accesorios Personalizados,1500.0,4900.0
+  prod-001 ,REMERA OVERSIZE ESTAMPADA DTF  ,indumentaria estampada,6800.0,16500.0
+PROD-901,Producto Experimental Sin Costo,Sublimación & Regalería,,9500.0
+PROD-902,Muestra Defectuosa,Básicos Premium,-1200.0,8000.0
+,Item Huérfano,Accesorios Personalizados,3000.0,7000.0

@@ -1,0 +1,30 @@
+id_insumo,nombre_insumo,id_producto_asociado,stock_actual,stock_minimo,costo_reposicion,fecha_actualizacion
+  ins-001 ,Rollo Film DTF 60cm x 100m,PROD-001,2.0,8,95000.0,2026-06-23
+INS-002,Tinta DTF Blanca Alta Densidad 1L,PROD-001,0.0,6,48000.0,2026-06-20
+INS-003,Polvo Poliamida Termoadhesivo 1Kg,PROD-002,3.0,5,36000.0,2026-06-28
+INS-004,Prenda Lisa Buzo Frisa Invisible Negro L,PROD-002,14.0,30,11800.0,2026-06-19
+INS-005,Prenda Lisa Remera Oversize 24/1 Negra,PROD-001,45.0,40,4800.0,2026-06-17
+INS-006,Prenda Lisa Remera Básica Algodón Blanco,  prod-003 ,18.0,25,4200.0,2026-06-18
+  ins-007 ,Chomba Piqué Lisa Azul Marino,PROD-004,9.0,15,9200.0,2026-06-24
+INS-008,Hilo Bordado Poliéster Madeira Cono 5000m,PROD-004,24.0,12,6500.0,2026-06-24
+INS-009,Entretela Recortable Bordado Rollo,PROD-006,5.0,4,22000.0,2026-06-17
+INS-010,Gorra Trucker Lisa Frente Blanco,PROD-006,11.0,25,2900.0,2026-06-27
+INS-011   ,Gorra Dad Hat Gabardina Pre-lavada,PROD-007,28.0,20,3400.0,24-06-2026
+  ins-012 ,Bolsa Tote Lienzo Crudo 38x42cm,PROD-008,0.0,40,1750.0,2026-06-17
+INS-013   ,Taza Cerámica AAA Sublimable Caja x36,PROD-009,3.0,6,49000.0,2026-06-28
+INS-014,Papel Sublimación Secado Rápido A4 Pack x100,PROD-009   ,19.0,10,8200.0,27/06/2026
+INS-015,Botella Acero Inoxidable Doble Capa 750ml,PROD-010,7.0,15,6900.0,2026-06-23
+INS-016,Vaso Térmico Polímero Bicapa 500ml,PROD-011,32.0,20,4400.0,2026-06-20
+INS-017,Tela Jean Rígido 12 Onzas (Metro),PROD-012,42.0,25,7800.0,2026-06-26
+ INS-018  ,Herrajes y Correas Cuero Delantal (Kit),PROD-012,6.0,12,3900.0,2026-06-25
+ INS-019  ,Remera Dry-Fit Blanca Sublimable,  prod-013 ,55.0,30,4300.0,2026-06-25
+INS-020,Caja Packaging Kraft Rígida Welcome Kit, PROD-014  ,8.0,20,2600.0,2026-06-28
+INS-021,Plancha Neoprene Base Antideslizante XL,PROD-015,22.0,15,3300.0,2026-06-22
+INS-022,  buzo rústico peinado liso melange ,PROD-016   ,19.0,15,10600.0,2026-06-23
+INS-023,Camisa Oxford Lisa Corte Slim,PROD-017,15.0,12,13900.0,2026-06-25
+INS-024,  film uv dtf a+b rollo 30cm ,PROD-018,1.0,4,68000.0,2026/06/22
+INS-025,Corte Tela Silver Impermeable Rompevientos,PROD-005,34.0,20,12400.0,17/06/2026
+ ins-001 ,ROLLO FILM DTF 60CM X 100M,prod-001,2.0,8,95000.0,28/06/2026
+INS-901,Tinta Sublimación Cyan (Error Conteo),PROD-009,-12.0,5,18000.0,2026-06-25
+INS-902,Etiqueta Tejida Descontinuada,PROD-999,50.0,20,1200.0,2026-06-20
+INS-903,Bolsa Polipropileno Cierre Adhesivo,PROD-003,,100,950.0,fecha_invalida
