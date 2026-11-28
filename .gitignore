@@ -1,0 +1,25 @@
+# Entorno y secretos
+.env
+.venv/
+venv/
+ENV/
+
+# Bytecode de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Logs y artefactos temporales
+logs/
+*.log
+.pytest_cache/
+.mypy_cache/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Sistema operativo / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
