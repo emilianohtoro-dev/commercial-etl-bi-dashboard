@@ -535,16 +535,16 @@ def render_kpi_card(
     accent_color: str,
 ) -> str:
     """Genera el HTML de una tarjeta KPI ejecutiva de alto contraste."""
-    return f"""
-    <div class="kpi-card" style="border-top: 4px solid {accent_color};">
-        <div class="kpi-top">
-            <span class="kpi-label">{label}</span>
-            <span class="kpi-icon">{icon}</span>
-        </div>
-        <div class="kpi-value">{value}</div>
-        <span class="kpi-pill {pill_class}">{pill_text}</span>
-    </div>
-    """
+    return (
+        f'<div class="kpi-card" style="border-top: 4px solid {accent_color};">'
+        f'<div class="kpi-top">'
+        f'<span class="kpi-label">{label}</span>'
+        f'<span class="kpi-icon">{icon}</span>'
+        f"</div>"
+        f'<div class="kpi-value">{value}</div>'
+        f'<span class="kpi-pill {pill_class}">{pill_text}</span>'
+        f"</div>"
+    )
 
 
 def main() -> None:
