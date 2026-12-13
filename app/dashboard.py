@@ -119,7 +119,13 @@ st.markdown(
             white-space: nowrap;
         }
 
-        /* Tarjetas KPI Superiores */
+        /* Tarjetas KPI Superiores (Grid Responsive) */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 14px;
+            margin-bottom: 18px;
+        }
         .kpi-card {
             background: linear-gradient(145deg, #151f36 0%, #101727 100%);
             border: 1px solid #24324d;
@@ -127,6 +133,8 @@ st.markdown(
             padding: 18px 20px;
             box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
             transition: transform 0.15s ease, border-color 0.15s ease;
+            box-sizing: border-box;
+            overflow: hidden;
             height: 100%;
         }
         .kpi-card:hover {
@@ -136,21 +144,25 @@ st.markdown(
         .kpi-top {
             display: flex;
             justify-content: space-between;
-            align-items: center;
+            align-items: flex-start;
+            gap: 10px;
             margin-bottom: 8px;
         }
         .kpi-label {
-            font-size: 0.82rem;
+            font-size: 0.8rem;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             color: #94a3b8;
+            min-width: 0;
+            line-height: 1.3;
         }
         .kpi-icon {
-            font-size: 1.25rem;
+            font-size: 1.15rem;
             background: rgba(56, 189, 248, 0.12);
-            padding: 6px 9px;
+            padding: 5px 8px;
             border-radius: 8px;
+            flex-shrink: 0;
         }
         .kpi-value {
             font-size: clamp(1.25rem, 1.65vw, 1.85rem);
@@ -166,7 +178,9 @@ st.markdown(
             font-size: 0.78rem;
             font-weight: 600;
             padding: 4px 10px;
-            border-radius: 999px;
+            border-radius: 8px;
+            line-height: 1.3;
+            white-space: nowrap;
         }
         .pill-emerald {
             background-color: rgba(16, 185, 129, 0.16);
@@ -185,12 +199,18 @@ st.markdown(
         }
 
         /* Tarjetas de Insight Destacado (Mayor / Menor Rentabilidad) */
+        .insight-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+            gap: 14px;
+            margin-bottom: 14px;
+        }
         .insight-box {
             border-radius: 10px;
             padding: 13px 18px;
-            margin-bottom: 14px;
             font-size: 0.9rem;
             line-height: 1.45;
+            box-sizing: border-box;
         }
         .insight-best {
             background: linear-gradient(90deg, rgba(6, 78, 59, 0.55) 0%, rgba(19, 27, 46, 0.85) 100%);
@@ -234,9 +254,16 @@ st.markdown(
         }
 
         /* Tarjetas de resumen de stock sin quiebres de palabra */
+        .stock-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
         .stock-card {
             border-radius: 10px;
             padding: 14px 16px;
+            box-sizing: border-box;
             height: 100%;
         }
         .stock-card-label {
@@ -663,57 +690,43 @@ def main() -> None:
         df_i_filt.loc[df_i_filt["en_quiebre"], "costo_total_reposicion"].sum()
     )
 
-    k1, k2, k3, k4 = st.columns(4)
-    with k1:
-        st.markdown(
-            render_kpi_card(
-                label="Facturación Total",
-                value=format_currency(facturacion_total),
-                pill_text=f"▲ {len(df_v_filt):,} órdenes procesadas",
-                pill_class="pill-cyan",
-                icon="💰",
-                accent_color="#38bdf8",
-            ),
-            unsafe_allow_html=True,
+    kpi_html = (
+        '<div class="kpi-grid">'
+        + render_kpi_card(
+            label="Facturación Total",
+            value=format_currency(facturacion_total),
+            pill_text=f"▲ {len(df_v_filt):,} órdenes procesadas",
+            pill_class="pill-cyan",
+            icon="💰",
+            accent_color="#38bdf8",
         )
-    with k2:
-        st.markdown(
-            render_kpi_card(
-                label="Ganancia Neta",
-                value=format_currency(ganancia_neta),
-                pill_text=f"▲ {int(df_v_filt['cantidad'].sum()):,} unidades vendidas",
-                pill_class="pill-emerald",
-                icon="📈",
-                accent_color="#10b981",
-            ),
-            unsafe_allow_html=True,
+        + render_kpi_card(
+            label="Ganancia Neta",
+            value=format_currency(ganancia_neta),
+            pill_text=f"▲ {int(df_v_filt['cantidad'].sum()):,} unidades vendidas",
+            pill_class="pill-emerald",
+            icon="📈",
+            accent_color="#10b981",
         )
-    with k3:
-        st.markdown(
-            render_kpi_card(
-                label="Margen Promedio (%)",
-                value=f"{margen_promedio:.2f}%",
-                pill_text=f"✓ +{margen_promedio - 50.0:.2f} pp vs. meta (50%)",
-                pill_class="pill-emerald" if margen_promedio >= 50.0 else "pill-danger",
-                icon="🎯",
-                accent_color="#a855f7",
-            ),
-            unsafe_allow_html=True,
+        + render_kpi_card(
+            label="Margen Promedio (%)",
+            value=f"{margen_promedio:.2f}%",
+            pill_text=f"✓ +{margen_promedio - 50.0:.2f} pp vs. meta (50%)",
+            pill_class="pill-emerald" if margen_promedio >= 50.0 else "pill-danger",
+            icon="🎯",
+            accent_color="#a855f7",
         )
-    with k4:
-        st.markdown(
-            render_kpi_card(
-                label="Insumos en Quiebre de Stock",
-                value=f"{insumos_en_quiebre} de {total_insumos_cat}",
-                pill_text=f"⚠️ Reposición est.: {format_currency(costo_rep_total)}",
-                pill_class="pill-danger" if insumos_en_quiebre > 0 else "pill-emerald",
-                icon="🚨",
-                accent_color="#ef4444" if insumos_en_quiebre > 0 else "#10b981",
-            ),
-            unsafe_allow_html=True,
+        + render_kpi_card(
+            label="Insumos en Quiebre",
+            value=f"{insumos_en_quiebre} de {total_insumos_cat}",
+            pill_text=f"⚠️ Reposición est.: {format_currency(costo_rep_total)}",
+            pill_class="pill-danger" if insumos_en_quiebre > 0 else "pill-emerald",
+            icon="🚨",
+            accent_color="#ef4444" if insumos_en_quiebre > 0 else "#10b981",
         )
-
-    st.markdown("<div style='height: 18px;'></div>", unsafe_allow_html=True)
+        + "</div>"
+    )
+    st.markdown(kpi_html, unsafe_allow_html=True)
 
     # =========================================================================
     # 2. MARGEN DE GANANCIA POR PRODUCTO Y CATEGORÍA
@@ -740,31 +753,25 @@ def main() -> None:
     most_profitable = prod_summary.sort_values("margen_pct", ascending=False).iloc[0]
     least_profitable = prod_summary.sort_values("margen_pct", ascending=True).iloc[0]
 
-    hl1, hl2 = st.columns(2)
-    with hl1:
-        st.markdown(
-            f"""
+    st.markdown(
+        f"""
+        <div class="insight-grid">
             <div class="insight-box insight-best">
                 🏆 <b>Producto Más Rentable (Margen %):</b> {most_profitable['producto']}
                 <span style="color:#6ee7b7;">({most_profitable['categoria']})</span><br>
                 Margen Neto: <b>{most_profitable['margen_pct']:.2f}%</b> &nbsp;|&nbsp;
                 Ganancia Neta: <b>{format_currency(most_profitable['ganancia_neta'])}</b>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with hl2:
-        st.markdown(
-            f"""
             <div class="insight-box insight-worst">
                 ⚠️ <b>Menor Margen % (Optimizar Costo/Precio):</b> {least_profitable['producto']}
                 <span style="color:#fcd34d;">({least_profitable['categoria']})</span><br>
                 Margen Neto: <b>{least_profitable['margen_pct']:.2f}%</b> &nbsp;|&nbsp;
                 Ganancia Neta: <b>{format_currency(least_profitable['ganancia_neta'])}</b>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     prod_summary["producto_label"] = prod_summary["producto"].apply(
         lambda name: (
@@ -813,12 +820,10 @@ def main() -> None:
     apply_bi_chart_layout(
         fig_prod,
         height=540,
-        margin=dict(l=10, r=120, t=20, b=36),
+        margin=dict(l=10, r=125, t=16, b=36),
     )
-    fig_prod.update_xaxes(range=[0, max_ganancia * 1.22])
-    fig_prod.update_coloraxes(
-        colorbar=dict(title="Margen %", thickness=14, len=0.85)
-    )
+    fig_prod.update_xaxes(range=[0, max_ganancia * 1.32])
+    fig_prod.update_layout(coloraxis_showscale=False)
     st.plotly_chart(fig_prod, use_container_width=True, config=PLOTLY_CONFIG)
 
     cat_summary = (
@@ -1110,10 +1115,9 @@ def main() -> None:
         df_i_filt.loc[df_i_filt["en_quiebre"], "costo_total_reposicion"].sum()
     )
 
-    s1, s2, s3, s4 = st.columns(4)
-    with s1:
-        st.markdown(
-            f"""
+    st.markdown(
+        f"""
+        <div class="stock-grid">
             <div class="stock-card" style="background:#2a1215; border:1px solid #ef4444; border-left:5px solid #ef4444;">
                 <div class="stock-card-label" style="color:#fca5a5;">🔴 Crítico (Stock = 0)</div>
                 <div class="stock-card-metric">
@@ -1121,12 +1125,6 @@ def main() -> None:
                     <span class="stock-card-unit">insumos</span>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with s2:
-        st.markdown(
-            f"""
             <div class="stock-card" style="background:#2b1d0e; border:1px solid #f59e0b; border-left:5px solid #f59e0b;">
                 <div class="stock-card-label" style="color:#fcd34d;">🟠 Bajo Stock Mínimo</div>
                 <div class="stock-card-metric">
@@ -1134,12 +1132,6 @@ def main() -> None:
                     <span class="stock-card-unit">insumos</span>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with s3:
-        st.markdown(
-            f"""
             <div class="stock-card" style="background:#0d2821; border:1px solid #10b981; border-left:5px solid #10b981;">
                 <div class="stock-card-label" style="color:#6ee7b7;">🟢 Stock Saludable</div>
                 <div class="stock-card-metric">
@@ -1147,21 +1139,16 @@ def main() -> None:
                     <span class="stock-card-unit">insumos</span>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    with s4:
-        st.markdown(
-            f"""
             <div class="stock-card" style="background:#151f36; border:1px solid #38bdf8; border-left:5px solid #38bdf8;">
                 <div class="stock-card-label" style="color:#7dd3fc;">💳 Inversión Reposición</div>
                 <div class="stock-card-metric">
                     <span class="stock-card-value">{format_currency(inversion_reposicion)}</span>
                 </div>
             </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
