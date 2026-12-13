@@ -29,6 +29,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.etl.load import (
+    bootstrap_sqlite_demo_warehouse,
     decode_pg_exception,
     get_database_url,
     get_db_engine,
@@ -290,20 +291,31 @@ def apply_bi_chart_layout(
     return fig
 
 
-def init_connection():
-    """Inicializa el engine de SQLAlchemy conectado a PostgreSQL leyendo .env actualizado."""
-    return get_db_engine()
+def _get_configured_database_url() -> str:
+    """Obtiene DATABASE_URL desde Streamlit Secrets (en la nube) o .env local."""
+    secret_url = ""
+    try:
+        secret_url = str(st.secrets.get("DATABASE_URL", "")).strip()
+    except Exception:
+        secret_url = ""
+
+    if secret_url:
+        if secret_url.startswith("postgres://"):
+            secret_url = secret_url.replace("postgres://", "postgresql+psycopg2://", 1)
+        elif secret_url.startswith("postgresql://"):
+            secret_url = secret_url.replace("postgresql://", "postgresql+psycopg2://", 1)
+        return secret_url
+
+    return get_database_url()
 
 
-@st.cache_data(ttl=120, show_spinner="Consultando tablas en PostgreSQL...")
-def load_dashboard_data() -> tuple[pd.DataFrame, pd.DataFrame]:
+@st.cache_data(ttl=120, show_spinner="Cargando datos del Data Warehouse...")
+def load_dashboard_data() -> tuple[pd.DataFrame, pd.DataFrame, dict]:
     """
-    Consulta directamente PostgreSQL para obtener:
-    1. Ventas enriquecidas con dimensión de productos (`fact_ventas` JOIN `dim_productos`)
-    2. Inventario de insumos enriquecido con productos (`fact_inventario_insumos` JOIN `dim_productos`)
+    Consulta el Data Warehouse relacional:
+    - Prioridad 1: PostgreSQL (`DATABASE_URL` en `.env` o `st.secrets`).
+    - Prioridad 2: Fallback automático a Data Warehouse SQLite embebido ejecutando el pipeline ETL real.
     """
-    engine = init_connection()
-
     query_ventas = text(
         """
         SELECT
@@ -350,9 +362,42 @@ def load_dashboard_data() -> tuple[pd.DataFrame, pd.DataFrame]:
         """
     )
 
-    with engine.connect() as conn:
-        df_ventas = pd.read_sql(query_ventas, conn)
-        df_insumos = pd.read_sql(query_insumos, conn)
+    configured_url = _get_configured_database_url()
+    db_target = configured_url.split("@")[-1] if "@" in configured_url else "PostgreSQL"
+
+    df_ventas = pd.DataFrame()
+    df_insumos = pd.DataFrame()
+    db_info: dict = {}
+
+    # Prioridad 1: Intentar conexión en vivo a PostgreSQL
+    pg_error = ""
+    try:
+        pg_engine = get_db_engine(database_url=configured_url, connect_timeout=3)
+        with pg_engine.connect() as conn:
+            df_ventas = pd.read_sql(query_ventas, conn)
+            df_insumos = pd.read_sql(query_insumos, conn)
+        pg_engine.dispose()
+        if not df_ventas.empty:
+            db_info = {
+                "mode": "postgres",
+                "label": f"🟢 PostgreSQL Online ({db_target})",
+                "subtitle": "Gestión Comercial de Indumentaria & Productos Personalizados • Data Warehouse PostgreSQL",
+            }
+    except Exception as exc:
+        pg_error = decode_pg_exception(exc)
+
+    # Prioridad 2: Fallback automático a DWH SQLite embebido (modo Demo Cloud 1-clic)
+    if not db_info:
+        demo_engine = bootstrap_sqlite_demo_warehouse()
+        with demo_engine.connect() as conn:
+            df_ventas = pd.read_sql(query_ventas, conn)
+            df_insumos = pd.read_sql(query_insumos, conn)
+        db_info = {
+            "mode": "sqlite_demo",
+            "label": "⚡ Demo Cloud (SQLite DWH · ETL en vivo)",
+            "subtitle": "Gestión Comercial de Indumentaria & Productos Personalizados • Pipeline ETL en vivo sobre DWH embebido",
+            "pg_error": pg_error,
+        }
 
     df_ventas["fecha"] = pd.to_datetime(df_ventas["fecha"])
     for col in [
@@ -375,7 +420,7 @@ def load_dashboard_data() -> tuple[pd.DataFrame, pd.DataFrame]:
         df_insumos[col] = pd.to_numeric(df_insumos[col], errors="coerce")
 
     df_insumos["en_quiebre"] = df_insumos["stock_actual"] <= df_insumos["stock_minimo"]
-    return df_ventas, df_insumos
+    return df_ventas, df_insumos, db_info
 
 
 def format_currency(value: float) -> str:
@@ -414,7 +459,11 @@ def render_kpi_card(
 
 
 def main() -> None:
-    db_target = get_database_url().split("@")[-1] if "@" in get_database_url() else "PostgreSQL"
+    try:
+        df_ventas, df_insumos, db_info = load_dashboard_data()
+    except Exception as exc:
+        st.error(f"Error inesperado al inicializar el Data Warehouse: {decode_pg_exception(exc)}")
+        return
 
     st.markdown(
         f"""
@@ -422,69 +471,20 @@ def main() -> None:
             <div>
                 <h1 class="bi-title">📊 Commercial ETL &amp; BI Dashboard</h1>
                 <div class="bi-subtitle">
-                    Gestión Comercial de Indumentaria &amp; Productos Personalizados • Data Warehouse PostgreSQL
+                    {db_info['subtitle']}
                 </div>
             </div>
             <div class="bi-badge-live">
-                🟢 PostgreSQL Online ({db_target})
+                {db_info['label']}
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    try:
-        df_ventas, df_insumos = load_dashboard_data()
-    except Exception as db_err:
-        readable_err = decode_pg_exception(db_err)
-        st.error("No se pudo conectar o consultar la base de datos PostgreSQL.")
-        st.markdown(
-            """
-            ### 🔐 Configuración Rápida de PostgreSQL (1 clic)
-            Ingresa la contraseña de tu usuario local **`postgres`** para guardarla en `.env`, crear automáticamente la base de datos `commercial_bi` y ejecutar el pipeline ETL:
-            """
-        )
-        with st.form("pg_credentials_form"):
-            c1, c2, c3 = st.columns([2, 1, 2])
-            with c1:
-                pg_user = st.text_input("Usuario PostgreSQL", value="postgres")
-            with c2:
-                pg_port = st.selectbox("Puerto", options=[5433, 5432], index=0)
-            with c3:
-                pg_password = st.text_input("Contraseña de PostgreSQL", type="password")
-
-            submitted = st.form_submit_button(
-                "💾 Guardar en .env, Ejecutar Pipeline ETL y Cargar Dashboard",
-                type="primary",
-                use_container_width=True,
-            )
-            if submitted:
-                if not pg_password:
-                    st.warning("Por favor ingresa tu contraseña de PostgreSQL.")
-                else:
-                    save_database_url_to_env(
-                        password=pg_password,
-                        user=pg_user,
-                        host="localhost",
-                        port=pg_port,
-                        db_name="commercial_bi",
-                    )
-                    with st.spinner("Creando base de datos commercial_bi y ejecutando Pipeline ETL..."):
-                        exit_code = run_pipeline(dry_run=False)
-                    if exit_code == 0:
-                        st.cache_data.clear()
-                        st.success("¡Pipeline ETL ejecutado con éxito! Cargando tablero...")
-                        st.rerun()
-                    else:
-                        st.error("La contraseña o el puerto no coincidieron. Verifica e intenta de nuevo.")
-
-        with st.expander("Detalle técnico del servidor PostgreSQL", expanded=True):
-            st.code(readable_err)
-        return
-
     if df_ventas.empty:
         st.warning(
-            "Las tablas de PostgreSQL están vacías. Ejecuta `python src/run_etl.py` para poblar la base de datos."
+            "El Data Warehouse está vacío. Ejecuta `python src/run_etl.py` para poblar la base de datos."
         )
         return
 
@@ -526,9 +526,40 @@ def main() -> None:
     )
 
     st.sidebar.markdown("---")
-    if st.sidebar.button("🔄 Sincronizar con PostgreSQL", use_container_width=True, type="primary"):
+    if st.sidebar.button("🔄 Actualizar Datos", use_container_width=True, type="primary"):
         st.cache_data.clear()
         st.rerun()
+
+    if db_info.get("mode") == "sqlite_demo":
+        with st.sidebar.expander("⚙️ Conectar PostgreSQL local", expanded=False):
+            st.caption("Opcional para entorno local con PostgreSQL instalado.")
+            with st.form("pg_credentials_form"):
+                pg_user = st.text_input("Usuario PostgreSQL", value="postgres")
+                pg_port = st.selectbox("Puerto", options=[5433, 5432], index=0)
+                pg_password = st.text_input("Contraseña", type="password")
+                submitted = st.form_submit_button(
+                    "💾 Guardar en .env y Cargar ETL",
+                    use_container_width=True,
+                )
+                if submitted:
+                    if not pg_password:
+                        st.warning("Ingresa tu contraseña.")
+                    else:
+                        save_database_url_to_env(
+                            password=pg_password,
+                            user=pg_user,
+                            host="localhost",
+                            port=pg_port,
+                            db_name="commercial_bi",
+                        )
+                        with st.spinner("Ejecutando Pipeline ETL en PostgreSQL..."):
+                            exit_code = run_pipeline(dry_run=False)
+                        if exit_code == 0:
+                            st.cache_data.clear()
+                            st.success("¡Conectado a PostgreSQL!")
+                            st.rerun()
+                        else:
+                            st.error("No se pudo conectar. Verifica contraseña o puerto.")
 
     st.sidebar.markdown(
         f"""

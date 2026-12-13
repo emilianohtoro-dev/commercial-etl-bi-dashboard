@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import tempfile
 from pathlib import Path
 from typing import Dict
 from urllib.parse import quote_plus
@@ -65,14 +66,28 @@ def get_database_url() -> str:
     return f"postgresql+psycopg2://{user}:{password}@{host}:{port}/{name}"
 
 
-def get_db_engine(database_url: str | None = None) -> Engine:
-    """Crea y devuelve una instancia de SQLAlchemy Engine con codificación UTF-8."""
+def get_db_engine(
+    database_url: str | None = None,
+    connect_timeout: int | None = None,
+) -> Engine:
+    """Crea y devuelve una instancia de SQLAlchemy Engine configurada según el motor."""
     url = database_url or get_database_url()
+    parsed = make_url(url)
+
+    if parsed.drivername.startswith("postgresql"):
+        connect_args: dict[str, object] = {"client_encoding": "utf8"}
+        if connect_timeout is not None:
+            connect_args["connect_timeout"] = connect_timeout
+    elif parsed.drivername.startswith("sqlite"):
+        connect_args = {"check_same_thread": False}
+    else:
+        connect_args = {}
+
     return create_engine(
         url,
         pool_pre_ping=True,
         future=True,
-        connect_args={"client_encoding": "utf8"},
+        connect_args=connect_args,
     )
 
 
@@ -213,6 +228,15 @@ def initialize_schema(engine: Engine, schema_path: Path = DEFAULT_SCHEMA_PATH) -
     logger.info("[LOAD] Esquema relacional verificado/creado desde '%s'.", schema_path.name)
 
 
+def _to_python_scalar(val: object) -> object:
+    """Convierte escalares NumPy/Pandas a tipos nativos Python para compatibilidad DBAPI/SQLite."""
+    if pd.isna(val):
+        return None
+    if hasattr(val, "item"):
+        return val.item()
+    return val
+
+
 def upsert_table(
     engine: Engine,
     table_name: str,
@@ -246,7 +270,11 @@ def upsert_table(
         """
     )
 
-    records = df.to_dict(orient="records")
+    raw_records = df.to_dict(orient="records")
+    records = [
+        {k: _to_python_scalar(v) for k, v in row.items()}
+        for row in raw_records
+    ]
     total_loaded = 0
 
     with engine.begin() as conn:
@@ -306,3 +334,40 @@ def load_all(
 
     logger.info("Etapa LOAD finalizada con éxito: %s", counts)
     return counts
+
+
+def get_demo_sqlite_path() -> Path:
+    """Devuelve la ruta del Data Warehouse SQLite embebido en el directorio temporal del sistema."""
+    return Path(tempfile.gettempdir()) / "commercial_bi_demo.db"
+
+
+def bootstrap_sqlite_demo_warehouse(db_path: Path | None = None) -> Engine:
+    """
+    Inicializa y puebla un Data Warehouse SQLite embebido ejecutando el pipeline ETL real
+    (`extract_all` -> `transform_all` -> `load_all`) si aún no contiene datos.
+    Permite ejecutar el dashboard en modo 1-clic en Streamlit Cloud sin PostgreSQL externo.
+    """
+    target_path = db_path or get_demo_sqlite_path()
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    sqlite_url = f"sqlite:///{target_path.as_posix()}"
+    engine = get_db_engine(sqlite_url)
+
+    needs_etl = True
+    try:
+        with engine.connect() as conn:
+            row_count = conn.execute(text("SELECT COUNT(*) FROM fact_ventas")).scalar()
+            if row_count and int(row_count) > 0:
+                needs_etl = False
+    except Exception:
+        needs_etl = True
+
+    if needs_etl:
+        from src.etl.extract import extract_all
+        from src.etl.transform import transform_all
+
+        logger.info("[LOAD] Inicializando Data Warehouse SQLite demo en: %s", target_path)
+        raw_data = extract_all()
+        clean_data = transform_all(raw_data)
+        load_all(clean_data, engine=engine)
+
+    return engine
