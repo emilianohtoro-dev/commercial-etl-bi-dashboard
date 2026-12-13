@@ -90,6 +90,8 @@ st.markdown(
             padding: 18px 24px;
             margin-bottom: 20px;
             display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
             justify-content: space-between;
             align-items: center;
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
@@ -151,7 +153,8 @@ st.markdown(
             border-radius: 8px;
         }
         .kpi-value {
-            font-size: 1.95rem;
+            font-size: clamp(1.25rem, 1.65vw, 1.85rem);
+            white-space: nowrap;
             font-weight: 800;
             color: #ffffff;
             letter-spacing: -0.02em;
@@ -213,13 +216,58 @@ st.markdown(
             border-bottom: 1px solid #1e293b;
         }
 
-        /* Bordes redondeados para gráficos Plotly */
+        /* Encabezados de gráficos en HTML limpio (evita solapamientos con SVG/modebar) */
+        .chart-header {
+            margin-top: 8px;
+            margin-bottom: 6px;
+        }
+        .chart-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin: 0;
+        }
+        .chart-subtitle {
+            font-size: 0.82rem;
+            color: #94a3b8;
+            margin-top: 2px;
+        }
+
+        /* Tarjetas de resumen de stock sin quiebres de palabra */
+        .stock-card {
+            border-radius: 10px;
+            padding: 14px 16px;
+            height: 100%;
+        }
+        .stock-card-label {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+        .stock-card-metric {
+            margin-top: 4px;
+            white-space: nowrap;
+        }
+        .stock-card-value {
+            font-size: clamp(1.15rem, 1.45vw, 1.5rem);
+            font-weight: 800;
+            color: #ffffff;
+        }
+        .stock-card-unit {
+            font-size: 0.85rem;
+            font-weight: 600;
+            color: #cbd5e1;
+        }
+
+        /* Bordes redondeados para gráficos Plotly sin scrollbars internos */
         div[data-testid="stPlotlyChart"] {
             background-color: #131b2e;
             border: 1px solid #23304d;
             border-radius: 14px;
-            padding: 10px 12px 4px 12px;
+            overflow: hidden !important;
             box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+            margin-bottom: 14px;
         }
     </style>
     """,
@@ -246,25 +294,39 @@ MAPA_DIAS = {
 }
 
 
+PLOTLY_CONFIG = {
+    "displayModeBar": False,
+    "responsive": True,
+}
+
+
+def render_chart_header(title: str, subtitle: str = "") -> None:
+    """Renderiza el título y subtítulo de un gráfico en HTML limpio para evitar colisiones SVG."""
+    subtitle_html = f'<div class="chart-subtitle">{subtitle}</div>' if subtitle else ""
+    st.markdown(
+        f"""
+        <div class="chart-header">
+            <div class="chart-title">{title}</div>
+            {subtitle_html}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def apply_bi_chart_layout(
     fig: go.Figure,
-    title: str,
-    height: int = 440,
+    height: int = 420,
     margin: dict | None = None,
 ) -> go.Figure:
     """Aplica un tema oscuro ejecutivo uniforme y de alto contraste a todos los gráficos Plotly."""
-    default_margin = dict(l=16, r=28, t=54, b=24)
+    default_margin = dict(l=20, r=24, t=24, b=36)
     if margin:
         default_margin.update(margin)
 
     fig.update_layout(
         template="plotly_dark",
-        title=dict(
-            text=f"<b>{title}</b>",
-            font=dict(size=15, color="#f8fafc", family="sans-serif"),
-            x=0.01,
-            y=0.96,
-        ),
+        autosize=True,
         paper_bgcolor="#131b2e",
         plot_bgcolor="#131b2e",
         font=dict(color="#e2e8f0", size=12, family="sans-serif"),
@@ -704,127 +766,160 @@ def main() -> None:
             unsafe_allow_html=True,
         )
 
-    col_prod, col_cat = st.columns([3, 2])
+    prod_summary["producto_label"] = prod_summary["producto"].apply(
+        lambda name: (
+            "Pack Corporativo Welcome Kit"
+            if str(name).startswith("Pack Corporativo Welcome Kit")
+            else (f"{name[:34]}…" if len(str(name)) > 36 else str(name))
+        )
+    )
 
-    with col_prod:
-        max_ganancia = float(prod_summary["ganancia_neta"].max())
-        fig_prod = px.bar(
-            prod_summary,
-            x="ganancia_neta",
-            y="producto",
+    render_chart_header(
+        "Ranking de Ganancia Neta ($) y Margen (%) por Producto",
+        "Ordenado por ganancia neta acumulada; el color indica el margen porcentual.",
+    )
+    max_ganancia = float(prod_summary["ganancia_neta"].max())
+    fig_prod = px.bar(
+        prod_summary,
+        x="ganancia_neta",
+        y="producto_label",
+        orientation="h",
+        color="margen_pct",
+        color_continuous_scale=["#f59e0b", "#38bdf8", "#10b981"],
+        text=prod_summary.apply(
+            lambda r: f" {format_compact_currency(r['ganancia_neta'])} ({r['margen_pct']:.1f}%)",
+            axis=1,
+        ),
+        custom_data=["producto", "categoria", "ingreso_total", "unidades", "margen_pct"],
+        labels={
+            "ganancia_neta": "Ganancia Neta ($)",
+            "producto_label": "",
+            "margen_pct": "Margen %",
+        },
+    )
+    fig_prod.update_traces(
+        textposition="outside",
+        textfont=dict(color="#f1f5f9", size=11),
+        cliponaxis=False,
+        hovertemplate=(
+            "<b>%{customdata[0]}</b><br>"
+            "Categoría: %{customdata[1]}<br>"
+            "Ganancia Neta: $%{x:,.0f}<br>"
+            "Facturación: $%{customdata[2]:,.0f}<br>"
+            "Margen: %{customdata[4]:.2f}%<br>"
+            "Unidades: %{customdata[3]:,}<extra></extra>"
+        ),
+    )
+    apply_bi_chart_layout(
+        fig_prod,
+        height=540,
+        margin=dict(l=10, r=120, t=20, b=36),
+    )
+    fig_prod.update_xaxes(range=[0, max_ganancia * 1.22])
+    fig_prod.update_coloraxes(
+        colorbar=dict(title="Margen %", thickness=14, len=0.85)
+    )
+    st.plotly_chart(fig_prod, use_container_width=True, config=PLOTLY_CONFIG)
+
+    cat_summary = (
+        df_v_filt.groupby("categoria", as_index=False)
+        .agg(
+            ingreso_total=("ingreso_total", "sum"),
+            ganancia_neta=("ganancia_neta", "sum"),
+            unidades=("cantidad", "sum"),
+        )
+    )
+    cat_summary["margen_pct"] = (
+        (cat_summary["ganancia_neta"] / cat_summary["ingreso_total"]) * 100.0
+    ).round(2)
+    cat_summary = cat_summary.sort_values("ganancia_neta", ascending=False)
+
+    cat_label_map = {
+        "Indumentaria Estampada": "Indumentaria<br>Estampada",
+        "Sublimación & Regalería": "Sublimación &<br>Regalería",
+        "Corporativo & Merch": "Corporativo<br>& Merch",
+        "Accesorios Personalizados": "Accesorios<br>Personalizados",
+        "Básicos Premium": "Básicos<br>Premium",
+    }
+    cat_summary["categoria_label"] = cat_summary["categoria"].map(
+        lambda c: cat_label_map.get(c, c.replace(" ", "<br>", 1))
+    )
+
+    render_chart_header(
+        "Rentabilidad por Categoría: Ganancia Neta ($) vs. Margen (%)",
+        "Barras muestran ganancia neta acumulada; la línea amarilla indica el margen porcentual promedio.",
+    )
+    fig_cat = go.Figure()
+    fig_cat.add_trace(
+        go.Bar(
+            x=cat_summary["categoria_label"],
+            y=cat_summary["ganancia_neta"],
+            name="Ganancia Neta ($)",
+            marker=dict(
+                color=["#0ea5e9", "#10b981", "#6366f1", "#8b5cf6", "#f59e0b"][
+                    : len(cat_summary)
+                ],
+                line=dict(width=0),
+            ),
+            text=cat_summary["ganancia_neta"].apply(format_compact_currency),
+            textangle=0,
+            textposition="inside",
+            insidetextanchor="start",
+            textfont=dict(color="#ffffff", size=12),
+            customdata=cat_summary["categoria"],
+            hovertemplate="<b>%{customdata}</b><br>Ganancia Neta: $%{y:,.0f}<extra></extra>",
+            yaxis="y1",
+        )
+    )
+    fig_cat.add_trace(
+        go.Scatter(
+            x=cat_summary["categoria_label"],
+            y=cat_summary["margen_pct"],
+            name="Margen (%)",
+            mode="lines+markers+text",
+            text=cat_summary["margen_pct"].apply(lambda v: f"{v:.1f}%"),
+            textposition="top center",
+            textfont=dict(color="#fde047", size=12),
+            marker=dict(size=11, color="#facc15", line=dict(width=2, color="#0f172a")),
+            line=dict(width=3, color="#facc15"),
+            customdata=cat_summary["categoria"],
+            hovertemplate="<b>%{customdata}</b><br>Margen: %{y:.2f}%<extra></extra>",
+            yaxis="y2",
+        )
+    )
+    apply_bi_chart_layout(
+        fig_cat,
+        height=400,
+        margin=dict(l=64, r=74, t=46, b=58),
+    )
+    fig_cat.update_layout(
+        legend=dict(
             orientation="h",
-            color="margen_pct",
-            color_continuous_scale=["#f59e0b", "#38bdf8", "#10b981"],
-            text=prod_summary.apply(
-                lambda r: f" {format_compact_currency(r['ganancia_neta'])} ({r['margen_pct']:.1f}%)",
-                axis=1,
-            ),
-            custom_data=["categoria", "ingreso_total", "unidades", "margen_pct"],
-            labels={
-                "ganancia_neta": "Ganancia Neta ($)",
-                "producto": "",
-                "margen_pct": "Margen %",
-            },
-        )
-        fig_prod.update_traces(
-            textposition="outside",
-            textfont=dict(color="#f1f5f9", size=11),
-            cliponaxis=False,
-            hovertemplate=(
-                "<b>%{y}</b><br>"
-                "Categoría: %{customdata[0]}<br>"
-                "Ganancia Neta: $%{x:,.0f}<br>"
-                "Facturación: $%{customdata[1]:,.0f}<br>"
-                "Margen: %{customdata[3]:.2f}%<br>"
-                "Unidades: %{customdata[2]:,}<extra></extra>"
-            ),
-        )
-        apply_bi_chart_layout(
-            fig_prod,
-            title="Ranking de Ganancia Neta ($) y Margen (%) por Producto",
-            height=560,
-            margin=dict(l=14, r=110, t=54, b=24),
-        )
-        fig_prod.update_xaxes(range=[0, max_ganancia * 1.24])
-        st.plotly_chart(fig_prod, use_container_width=True)
-
-    with col_cat:
-        cat_summary = (
-            df_v_filt.groupby("categoria", as_index=False)
-            .agg(
-                ingreso_total=("ingreso_total", "sum"),
-                ganancia_neta=("ganancia_neta", "sum"),
-                unidades=("cantidad", "sum"),
-            )
-        )
-        cat_summary["margen_pct"] = (
-            (cat_summary["ganancia_neta"] / cat_summary["ingreso_total"]) * 100.0
-        ).round(2)
-        cat_summary = cat_summary.sort_values("ganancia_neta", ascending=False)
-
-        fig_cat = go.Figure()
-        fig_cat.add_trace(
-            go.Bar(
-                x=cat_summary["categoria"],
-                y=cat_summary["ganancia_neta"],
-                name="Ganancia Neta ($)",
-                marker=dict(
-                    color=["#0ea5e9", "#10b981", "#6366f1", "#8b5cf6", "#f59e0b"][
-                        : len(cat_summary)
-                    ],
-                    line=dict(width=0),
-                ),
-                text=cat_summary["ganancia_neta"].apply(format_compact_currency),
-                textposition="inside",
-                textfont=dict(color="#ffffff", size=12),
-                yaxis="y1",
-            )
-        )
-        fig_cat.add_trace(
-            go.Scatter(
-                x=cat_summary["categoria"],
-                y=cat_summary["margen_pct"],
-                name="Margen (%)",
-                mode="lines+markers+text",
-                text=cat_summary["margen_pct"].apply(lambda v: f"{v:.1f}%"),
-                textposition="top center",
-                textfont=dict(color="#fde047", size=12),
-                marker=dict(size=11, color="#facc15", line=dict(width=2, color="#0f172a")),
-                line=dict(width=3, color="#facc15"),
-                yaxis="y2",
-            )
-        )
-        apply_bi_chart_layout(
-            fig_cat,
-            title="Rentabilidad por Categoría: Ganancia ($) vs. Margen %",
-            height=560,
-            margin=dict(l=16, r=24, t=64, b=40),
-        )
-        fig_cat.update_layout(
-            legend=dict(
-                orientation="h",
-                yanchor="bottom",
-                y=1.01,
-                xanchor="right",
-                x=1,
-                bgcolor="rgba(0,0,0,0)",
-            ),
-            yaxis=dict(
-                title="Ganancia Neta ($)",
-                showgrid=True,
-                gridcolor="#1e293b",
-            ),
-            yaxis2=dict(
-                title="Margen (%)",
-                overlaying="y",
-                side="right",
-                range=[0, max(78.0, float(cat_summary["margen_pct"].max()) + 15.0)],
-                showgrid=False,
-                tickfont=dict(color="#facc15"),
-                title_font=dict(color="#facc15"),
-            ),
-        )
-        st.plotly_chart(fig_cat, use_container_width=True)
+            yanchor="bottom",
+            y=1.04,
+            xanchor="left",
+            x=0,
+            bgcolor="rgba(0,0,0,0)",
+        ),
+        xaxis=dict(tickangle=0),
+        yaxis=dict(
+            title="Ganancia Neta ($)",
+            range=[0, float(cat_summary["ganancia_neta"].max()) * 1.22],
+            showgrid=True,
+            gridcolor="#1e293b",
+        ),
+        yaxis2=dict(
+            title=dict(text="Margen (%)", standoff=14, font=dict(color="#facc15")),
+            overlaying="y",
+            side="right",
+            range=[0, 85],
+            dtick=20,
+            ticksuffix="%",
+            showgrid=False,
+            tickfont=dict(color="#facc15"),
+        ),
+    )
+    st.plotly_chart(fig_cat, use_container_width=True, config=PLOTLY_CONFIG)
 
     st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
@@ -875,11 +970,14 @@ def main() -> None:
             fillcolor="rgba(16, 185, 129, 0.14)",
         )
     )
+    render_chart_header(
+        "Evolución Mensual de Facturación y Ganancia Neta",
+        "Picos estacionales marcados en julio (invierno/Día del Amigo) y diciembre (fiestas/corporativo).",
+    )
     apply_bi_chart_layout(
         fig_monthly,
-        title="Evolución Mensual de Facturación y Ganancia Neta (Picos Estacionales en Julio y Diciembre)",
-        height=400,
-        margin=dict(l=16, r=24, t=62, b=24),
+        height=370,
+        margin=dict(l=60, r=24, t=46, b=40),
     )
     fig_monthly.update_layout(
         hovermode="x unified",
@@ -888,103 +986,112 @@ def main() -> None:
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.02,
-            xanchor="right",
-            x=1,
+            y=1.06,
+            xanchor="left",
+            x=0,
             bgcolor="rgba(0,0,0,0)",
         ),
     )
-    st.plotly_chart(fig_monthly, use_container_width=True)
+    st.plotly_chart(fig_monthly, use_container_width=True, config=PLOTLY_CONFIG)
 
-    col_dow, col_heat = st.columns(2)
-
-    with col_dow:
-        dow_df = (
-            df_v_filt.groupby(["dia_semana_num", "dia_semana"], as_index=False)
-            .agg(
-                ingreso_total=("ingreso_total", "sum"),
-                ganancia_neta=("ganancia_neta", "sum"),
-                ordenes=("id_venta", "count"),
-            )
-            .sort_values("dia_semana_num")
+    dow_df = (
+        df_v_filt.groupby(["dia_semana_num", "dia_semana"], as_index=False)
+        .agg(
+            ingreso_total=("ingreso_total", "sum"),
+            ganancia_neta=("ganancia_neta", "sum"),
+            ordenes=("id_venta", "count"),
         )
-        max_dow_ingreso = float(dow_df["ingreso_total"].max())
-        fig_dow = px.bar(
-            dow_df,
-            x="dia_semana",
-            y="ingreso_total",
-            color="ingreso_total",
-            color_continuous_scale=["#1e3a8a", "#0284c7", "#34d399"],
-            text=dow_df.apply(
-                lambda r: f"{format_compact_currency(r['ingreso_total'])}\n({int(r['ordenes']):,} órd.)",
-                axis=1,
+        .sort_values("dia_semana_num")
+    )
+    max_dow_ingreso = float(dow_df["ingreso_total"].max())
+
+    render_chart_header(
+        "Facturación y Volumen de Órdenes por Día de la Semana",
+        "Mayor concentración comercial los viernes y sábados.",
+    )
+    fig_dow = px.bar(
+        dow_df,
+        x="dia_semana",
+        y="ingreso_total",
+        color="ingreso_total",
+        color_continuous_scale=["#1e3a8a", "#0284c7", "#34d399"],
+        text=dow_df.apply(
+            lambda r: f"<b>{format_compact_currency(r['ingreso_total'])}</b><br>{int(r['ordenes']):,} órd.",
+            axis=1,
+        ),
+        labels={
+            "dia_semana": "",
+            "ingreso_total": "Facturación ($)",
+        },
+    )
+    fig_dow.update_traces(
+        textposition="outside",
+        textfont=dict(color="#f1f5f9", size=11),
+        cliponaxis=False,
+    )
+    apply_bi_chart_layout(
+        fig_dow,
+        height=360,
+        margin=dict(l=60, r=24, t=30, b=36),
+    )
+    fig_dow.update_yaxes(range=[0, max_dow_ingreso * 1.28])
+    fig_dow.update_layout(coloraxis_showscale=False)
+    st.plotly_chart(fig_dow, use_container_width=True, config=PLOTLY_CONFIG)
+
+    heatmap_pivot = df_v_filt.pivot_table(
+        index="canal_venta",
+        columns="dia_semana",
+        values="ingreso_total",
+        aggfunc="sum",
+        fill_value=0.0,
+    ).reindex(
+        columns=[d for d in DIAS_SEMANA_ORDEN if d in df_v_filt["dia_semana"].unique()]
+    )
+
+    text_matrix = [
+        [format_compact_currency(val) for val in row]
+        for row in heatmap_pivot.values
+    ]
+
+    render_chart_header(
+        "Mapa de Calor: Facturación por Canal vs. Día de la Semana",
+        "Distribución de ingresos acumulados por canal de venta y día.",
+    )
+    fig_heat = go.Figure(
+        data=go.Heatmap(
+            z=heatmap_pivot.values,
+            x=list(heatmap_pivot.columns),
+            y=list(heatmap_pivot.index),
+            text=text_matrix,
+            texttemplate="<b>%{text}</b>",
+            textfont=dict(size=12, color="#ffffff"),
+            xgap=4,
+            ygap=4,
+            colorscale=[
+                [0.0, "#172554"],
+                [0.35, "#0369a1"],
+                [0.7, "#0d9488"],
+                [1.0, "#10b981"],
+            ],
+            hovertemplate=(
+                "Canal: <b>%{y}</b><br>"
+                "Día: <b>%{x}</b><br>"
+                "Facturación: <b>$%{z:,.0f}</b><extra></extra>"
             ),
-            labels={
-                "dia_semana": "",
-                "ingreso_total": "Facturación ($)",
-            },
+            colorbar=dict(
+                title=dict(text="Facturación", side="top"),
+                thickness=14,
+                len=0.9,
+            ),
         )
-        fig_dow.update_traces(
-            textposition="outside",
-            textfont=dict(color="#f1f5f9", size=11),
-            cliponaxis=False,
-        )
-        apply_bi_chart_layout(
-            fig_dow,
-            title="Facturación y Órdenes por Día de la Semana (Pico Viernes/Sábado)",
-            height=410,
-            margin=dict(l=16, r=20, t=58, b=24),
-        )
-        fig_dow.update_yaxes(range=[0, max_dow_ingreso * 1.25])
-        fig_dow.update_layout(coloraxis_showscale=False)
-        st.plotly_chart(fig_dow, use_container_width=True)
-
-    with col_heat:
-        heatmap_pivot = df_v_filt.pivot_table(
-            index="canal_venta",
-            columns="dia_semana",
-            values="ingreso_total",
-            aggfunc="sum",
-            fill_value=0.0,
-        ).reindex(
-            columns=[d for d in DIAS_SEMANA_ORDEN if d in df_v_filt["dia_semana"].unique()]
-        )
-
-        # Matriz de texto legible en millones/miles
-        text_matrix = [
-            [format_compact_currency(val) for val in row]
-            for row in heatmap_pivot.values
-        ]
-
-        fig_heat = go.Figure(
-            data=go.Heatmap(
-                z=heatmap_pivot.values,
-                x=list(heatmap_pivot.columns),
-                y=list(heatmap_pivot.index),
-                text=text_matrix,
-                texttemplate="<b>%{text}</b>",
-                textfont=dict(size=12, color="#ffffff"),
-                colorscale=[
-                    [0.0, "#172554"],
-                    [0.35, "#0369a1"],
-                    [0.7, "#0d9488"],
-                    [1.0, "#10b981"],
-                ],
-                hovertemplate=(
-                    "Canal: <b>%{y}</b><br>"
-                    "Día: <b>%{x}</b><br>"
-                    "Facturación: <b>$%{z:,.0f}</b><extra></extra>"
-                ),
-                colorbar=dict(title="Facturación ($)"),
-            )
-        )
-        apply_bi_chart_layout(
-            fig_heat,
-            title="Mapa de Calor: Facturación por Canal vs. Día de la Semana",
-            height=410,
-            margin=dict(l=16, r=20, t=58, b=24),
-        )
-        st.plotly_chart(fig_heat, use_container_width=True)
+    )
+    apply_bi_chart_layout(
+        fig_heat,
+        height=370,
+        margin=dict(l=165, r=80, t=24, b=42),
+    )
+    fig_heat.update_xaxes(tickangle=0)
+    st.plotly_chart(fig_heat, use_container_width=True, config=PLOTLY_CONFIG)
 
     st.markdown("<div style='height: 12px;'></div>", unsafe_allow_html=True)
 
@@ -1003,13 +1110,16 @@ def main() -> None:
         df_i_filt.loc[df_i_filt["en_quiebre"], "costo_total_reposicion"].sum()
     )
 
-    s1, s2, s3, s4 = st.columns([1.2, 1.2, 1.2, 1.6])
+    s1, s2, s3, s4 = st.columns(4)
     with s1:
         st.markdown(
             f"""
-            <div style="background:#2a1215; border:1px solid #ef4444; border-left:5px solid #ef4444; border-radius:10px; padding:12px 16px;">
-                <div style="font-size:0.78rem; color:#fca5a5; font-weight:700; text-transform:uppercase;">🔴 Crítico (Stock = 0)</div>
-                <div style="font-size:1.55rem; font-weight:800; color:#ffffff; margin-top:2px;">{sin_stock_count} insumos</div>
+            <div class="stock-card" style="background:#2a1215; border:1px solid #ef4444; border-left:5px solid #ef4444;">
+                <div class="stock-card-label" style="color:#fca5a5;">🔴 Crítico (Stock = 0)</div>
+                <div class="stock-card-metric">
+                    <span class="stock-card-value">{sin_stock_count}</span>
+                    <span class="stock-card-unit">insumos</span>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1017,9 +1127,12 @@ def main() -> None:
     with s2:
         st.markdown(
             f"""
-            <div style="background:#2b1d0e; border:1px solid #f59e0b; border-left:5px solid #f59e0b; border-radius:10px; padding:12px 16px;">
-                <div style="font-size:0.78rem; color:#fcd34d; font-weight:700; text-transform:uppercase;">🟠 Bajo Stock Mínimo</div>
-                <div style="font-size:1.55rem; font-weight:800; color:#ffffff; margin-top:2px;">{bajo_min_count} insumos</div>
+            <div class="stock-card" style="background:#2b1d0e; border:1px solid #f59e0b; border-left:5px solid #f59e0b;">
+                <div class="stock-card-label" style="color:#fcd34d;">🟠 Bajo Stock Mínimo</div>
+                <div class="stock-card-metric">
+                    <span class="stock-card-value">{bajo_min_count}</span>
+                    <span class="stock-card-unit">insumos</span>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1027,9 +1140,12 @@ def main() -> None:
     with s3:
         st.markdown(
             f"""
-            <div style="background:#0d2821; border:1px solid #10b981; border-left:5px solid #10b981; border-radius:10px; padding:12px 16px;">
-                <div style="font-size:0.78rem; color:#6ee7b7; font-weight:700; text-transform:uppercase;">🟢 Stock Saludable</div>
-                <div style="font-size:1.55rem; font-weight:800; color:#ffffff; margin-top:2px;">{optimo_count} insumos</div>
+            <div class="stock-card" style="background:#0d2821; border:1px solid #10b981; border-left:5px solid #10b981;">
+                <div class="stock-card-label" style="color:#6ee7b7;">🟢 Stock Saludable</div>
+                <div class="stock-card-metric">
+                    <span class="stock-card-value">{optimo_count}</span>
+                    <span class="stock-card-unit">insumos</span>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -1037,9 +1153,11 @@ def main() -> None:
     with s4:
         st.markdown(
             f"""
-            <div style="background:#151f36; border:1px solid #38bdf8; border-left:5px solid #38bdf8; border-radius:10px; padding:12px 16px;">
-                <div style="font-size:0.78rem; color:#7dd3fc; font-weight:700; text-transform:uppercase;">💳 Inversión Total de Reposición</div>
-                <div style="font-size:1.55rem; font-weight:800; color:#ffffff; margin-top:2px;">{format_currency(inversion_reposicion)}</div>
+            <div class="stock-card" style="background:#151f36; border:1px solid #38bdf8; border-left:5px solid #38bdf8;">
+                <div class="stock-card-label" style="color:#7dd3fc;">💳 Inversión Reposición</div>
+                <div class="stock-card-metric">
+                    <span class="stock-card-value">{format_currency(inversion_reposicion)}</span>
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
