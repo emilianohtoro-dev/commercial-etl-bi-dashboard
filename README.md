@@ -7,6 +7,13 @@
 ![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-2.0%2B-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white)
 ![Pandas](https://img.shields.io/badge/Pandas-2.1%2B-150458?style=for-the-badge&logo=pandas&logoColor=white)
 
+### 🚀 Probar el Dashboard en Vivo (1 Clic — Sin Instalación)
+
+[![Abrir Dashboard en Vivo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://emilianohtoro-dev-commercial-etl-bi-dashboa-appdashboard-rmi4dy.streamlit.app/)
+
+> **[👉 Haz clic aquí para abrir el Commercial BI Dashboard interactivo en vivo](https://emilianohtoro-dev-commercial-etl-bi-dashboa-appdashboard-rmi4dy.streamlit.app/)**  
+> *No requiere instalación ni configuración: al abrirlo, el pipeline ETL (`Extract → Transform → Load`) se ejecuta automáticamente sobre los datos crudos del repositorio en un Data Warehouse SQLite embebido (y se conecta en vivo a PostgreSQL cuando `DATABASE_URL` está configurado en `.env` o Streamlit Secrets).*
+
 Pipeline **ETL en Python** conectado a **PostgreSQL** y tablero interactivo de **Business Intelligence en Streamlit + Plotly** diseñado para la gestión comercial, análisis de rentabilidad y control de stock de un comercio de **Indumentaria y Productos Personalizados** (estampado DTF, bordado corporativo, sublimación y accesorios).
 
 ---
